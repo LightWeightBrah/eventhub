@@ -1,5 +1,5 @@
 """
-Wypełnia bazę przykładowymi danymi (3 kategorie, 5 wydarzeń) - Lab 2, krok 4.
+Wypełnia bazę przykładowymi danymi (3 kategorie, 5 wydarzeń, tagi) - Lab 2 + Lab 5.
 
 Użycie:
     python manage.py seed_demo
@@ -11,7 +11,7 @@ from django.contrib.auth.models import User
 from django.core.management.base import BaseCommand
 from django.utils import timezone
 
-from events.models import Category, Event
+from events.models import Category, Tag, Event
 
 
 class Command(BaseCommand):
@@ -34,6 +34,17 @@ class Command(BaseCommand):
                 slug=slug, defaults={'name': name, 'description': desc}
             )
 
+        tags = {}
+        for name in ['python', 'django', 'ai', 'backend', 'networking', 'design']:
+            tags[name], _ = Tag.objects.get_or_create(slug=name, defaults={'name': name})
+        event_tags = {
+            'django-conference-2026': ['python', 'django', 'backend'],
+            'meetup-python-olsztyn': ['python', 'networking'],
+            'forum-przedsiebiorcow': ['networking'],
+            'warsztaty-design-ux': ['design'],
+            'warsztaty-git': ['backend'],
+        }
+
         now = timezone.now().replace(minute=0, second=0, microsecond=0)
         events = [
             ('Django Conference 2026', 'django-conference-2026', 'technologia',
@@ -54,7 +65,7 @@ class Command(BaseCommand):
         ]
         created = 0
         for title, slug, cat_slug, desc, location, days, capacity, price in events:
-            _, was_created = Event.objects.get_or_create(
+            event, was_created = Event.objects.get_or_create(
                 slug=slug,
                 defaults={
                     'title': title,
@@ -69,9 +80,10 @@ class Command(BaseCommand):
                 },
             )
             created += int(was_created)
+            event.tags.add(*[tags[t] for t in event_tags.get(slug, [])])
 
         self.stdout.write(self.style.SUCCESS(
             f"Gotowe: {Category.objects.count()} kategorii, "
-            f"{Event.objects.count()} wydarzeń (nowych: {created}). "
+            f"{Event.objects.count()} wydarzeń (nowych: {created}), {Tag.objects.count()} tagów. "
             f"Organizator: {organizer.username}."
         ))
