@@ -2,7 +2,7 @@ from django.urls import path, include
 from rest_framework.routers import DefaultRouter
 
 from . import views, cbv_views
-from .viewsets import CategoryViewSet, EventViewSet, TagViewSet, TicketViewSet
+from .viewsets import CategoryViewSet, EventReviewViewSet, EventViewSet, TagViewSet, TicketViewSet
 
 app_name = 'events'
 
@@ -12,6 +12,7 @@ router.register(r'categories', CategoryViewSet, basename='category')
 router.register(r'events', EventViewSet, basename='event')
 router.register(r'tags', TagViewSet, basename='tag')
 router.register(r'tickets', TicketViewSet, basename='ticket')
+router.register(r'reviews', EventReviewViewSet, basename='review')
 
 urlpatterns = [
     # 1. Widoki HTML (Lab 1 i Lab 3)

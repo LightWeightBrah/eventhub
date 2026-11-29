@@ -3,11 +3,12 @@ from django.contrib.auth.models import User
 from django.db.models import Avg
 from django.utils import timezone
 from rest_framework import generics, status
-from rest_framework.permissions import AllowAny, IsAuthenticated
+from rest_framework.permissions import AllowAny, IsAuthenticated, IsAuthenticatedOrReadOnly
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from .models import Category, Event, Tag
+from .permissions import IsOrganizerOrReadOnly
 from .serializers import (
     ChangePasswordSerializer,
     CurrentUserSerializer,
@@ -56,6 +57,8 @@ class EventRetrieveUpdateDestroyGenericView(generics.RetrieveUpdateDestroyAPIVie
     """GET (szczegóły), PUT, PATCH (edycja) oraz DELETE (usuwanie)."""
     queryset = Event.objects.select_related('category', 'organizer').prefetch_related('tags').all()
     serializer_class = EventModelSerializer
+    # Lab 8: edytować i usuwać może tylko organizator (lub admin)
+    permission_classes = [IsAuthenticatedOrReadOnly, IsOrganizerOrReadOnly]
 
 
 # --- Lab 6, zadanie 4: statystyki platformy (APIView niezwiązany z jednym modelem) ---

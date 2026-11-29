@@ -4,7 +4,7 @@ from django.contrib.auth.models import User
 from django.contrib.auth.password_validation import validate_password
 from django.utils import timezone
 
-from .models import Category, Tag, Event, OrganizerProfile, Ticket
+from .models import Category, Tag, Event, OrganizerProfile, Ticket, EventReview
 
 
 # --- Lab 4: niskopoziomowy serializator (zostawiony dla serializer_shell_test) ---
@@ -352,3 +352,27 @@ class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
             'email': self.user.email,
         }
         return data
+
+
+# --- Lab 8, zadanie 1 i 2: recenzje wydarzeń ---
+
+class EventReviewSerializer(serializers.ModelSerializer):
+    event_title = serializers.ReadOnlyField(source='event.title')
+    user_username = serializers.ReadOnlyField(source='user.username')
+
+    class Meta:
+        model = EventReview
+        fields = ['id', 'event', 'event_title', 'user_username', 'rating', 'comment', 'created_at', 'updated_at']
+        read_only_fields = ['id', 'created_at', 'updated_at']
+
+    def validate(self, attrs):
+        request = self.context.get('request')
+        event = attrs.get('event', getattr(self.instance, 'event', None))
+        if request and request.user.is_authenticated and event is not None:
+            existing = EventReview.objects.filter(event=event, user=request.user)
+            if self.instance is not None:
+                existing = existing.exclude(pk=self.instance.pk)
+            if existing.exists():
+                # Czytelny błąd 400 zamiast IntegrityError z bazy danych
+                raise serializers.ValidationError({"event": "Wystawiłeś już recenzję temu wydarzeniu."})
+        return attrs
