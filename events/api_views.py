@@ -1,4 +1,4 @@
-"""Lab 5: widoki funkcyjne DRF (@api_view) dla wydarzeń, kategorii i tagów."""
+"""Lab 5: widoki funkcyjne DRF (@api_view). Od Lab 6 trasy zastąpione przez viewsets.py (api/v1/)."""
 from django.shortcuts import get_object_or_404
 from rest_framework import status
 from rest_framework.decorators import api_view
