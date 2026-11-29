@@ -2,7 +2,7 @@ from django.urls import path, include
 from rest_framework.routers import DefaultRouter
 
 from . import views, cbv_views
-from .viewsets import CategoryViewSet, EventViewSet, TagViewSet
+from .viewsets import CategoryViewSet, EventViewSet, TagViewSet, TicketViewSet
 
 app_name = 'events'
 
@@ -11,6 +11,7 @@ router = DefaultRouter()
 router.register(r'categories', CategoryViewSet, basename='category')
 router.register(r'events', EventViewSet, basename='event')
 router.register(r'tags', TagViewSet, basename='tag')
+router.register(r'tickets', TicketViewSet, basename='ticket')
 
 urlpatterns = [
     # 1. Widoki HTML (Lab 1 i Lab 3)
@@ -24,9 +25,14 @@ urlpatterns = [
     path('api/cbv/events/', cbv_views.EventListCreateGenericView.as_view(), name='generic-event-list'),
     path('api/cbv/events/<int:pk>/', cbv_views.EventRetrieveUpdateDestroyGenericView.as_view(), name='generic-event-detail'),
 
-    # 3. Statystyki platformy (APIView) - przed routerem, żeby 'summary/' nie trafiło do routera
+    # 3. Konta użytkowników (Lab 7)
+    path('api/register/', cbv_views.UserRegisterView.as_view(), name='api-register'),
+    path('api/me/', cbv_views.CurrentUserProfileView.as_view(), name='api-me'),
+    path('api/change-password/', cbv_views.ChangePasswordView.as_view(), name='api-change-password'),
+
+    # 4. Statystyki platformy (APIView) - przed routerem, żeby 'summary/' nie trafiło do routera
     path('api/v1/summary/', cbv_views.PlatformSummaryAPIView.as_view(), name='api-summary'),
 
-    # 4. Docelowe REST API (ViewSety + DefaultRouter) pod prefiksem wersji v1
+    # 5. Docelowe REST API (ViewSety + DefaultRouter) pod prefiksem wersji v1
     path('api/v1/', include(router.urls)),
 ]

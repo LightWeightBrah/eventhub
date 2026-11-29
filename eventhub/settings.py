@@ -1,6 +1,7 @@
 """
 Ustawienia projektu EventHub (Django 6.1).
 """
+from datetime import timedelta
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -81,3 +82,28 @@ USE_TZ = True
 STATIC_URL = 'static/'
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
+
+# --- Lab 7: Django REST Framework + uwierzytelnianie JWT (SimpleJWT) ---
+REST_FRAMEWORK = {
+    'DEFAULT_AUTHENTICATION_CLASSES': (
+        # Uwierzytelnianie bezstanowe JWT (nagłówek Authorization: Bearer ...)
+        'rest_framework_simplejwt.authentication.JWTAuthentication',
+        # Uwierzytelnianie sesyjne dla wygody pracy w przeglądarce (Browsable API)
+        'rest_framework.authentication.SessionAuthentication',
+    ),
+    'DEFAULT_PERMISSION_CLASSES': (
+        'rest_framework.permissions.IsAuthenticatedOrReadOnly',
+    ),
+}
+
+SIMPLE_JWT = {
+    'ACCESS_TOKEN_LIFETIME': timedelta(minutes=60),
+    'REFRESH_TOKEN_LIFETIME': timedelta(days=7),
+    'ROTATE_REFRESH_TOKENS': True,
+    'BLACKLIST_AFTER_ROTATION': False,
+    'AUTH_HEADER_TYPES': ('Bearer',),
+    'USER_ID_FIELD': 'id',
+    'USER_ID_CLAIM': 'user_id',
+    # Lab 7, zadanie 4: własne pola w tokenie (username, email, is_staff)
+    'TOKEN_OBTAIN_SERIALIZER': 'events.serializers.CustomTokenObtainPairSerializer',
+}

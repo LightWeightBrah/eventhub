@@ -5,14 +5,16 @@ from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
+from rest_framework.permissions import IsAuthenticated, IsAuthenticatedOrReadOnly
 from rest_framework.response import Response
 
-from .models import Category, Event, Tag
+from .models import Category, Event, Tag, Ticket
 from .serializers import (
     CategorySerializer,
     EventListSerializer,
     EventModelSerializer,
     TagSerializer,
+    TicketSerializer,
 )
 
 
@@ -67,12 +69,17 @@ class TagViewSet(viewsets.ModelViewSet):
 class EventViewSet(viewsets.ModelViewSet):
     """CRUD wydarzeń z dynamicznym wyborem serializatora i akcjami biznesowymi."""
     queryset = Event.objects.select_related('category', 'organizer').prefetch_related('tags').all()
+    permission_classes = [IsAuthenticatedOrReadOnly]
 
     def get_serializer_class(self):
         """Lekki serializator dla kolekcji, pełny dla szczegółów i zapisu."""
         if self.action in ['list', 'upcoming', 'free_events']:
             return EventListSerializer
         return EventModelSerializer
+
+    def perform_create(self, serializer):
+        """Lab 7: organizatorem nowego wydarzenia jest zalogowany użytkownik."""
+        serializer.save(organizer=self.request.user)
 
     # GET /events/api/v1/events/upcoming/
     @action(detail=False, methods=['get'])
@@ -131,7 +138,7 @@ class EventViewSet(viewsets.ModelViewSet):
             title=f"{original.title} (Kopia)",
             slug=f"{original.slug}-kopia-{int(timezone.now().timestamp())}",
             category=original.category,
-            organizer=original.organizer,
+            organizer=request.user,  # Lab 7: organizatorem kopii jest wywołujący
             description=original.description,
             location=original.location,
             date=original.date + timedelta(days=7),
@@ -141,3 +148,27 @@ class EventViewSet(viewsets.ModelViewSet):
         )
         new_event.tags.set(original.tags.all())
         return Response(EventModelSerializer(new_event).data, status=status.HTTP_201_CREATED)
+
+    # Lab 7, zadanie 3: GET /events/api/v1/events/my_organized/[?is_published=false]
+    @action(detail=False, methods=['get'], permission_classes=[IsAuthenticated])
+    def my_organized(self, request):
+        """Wszystkie wydarzenia zalogowanego organizatora (opublikowane i szkice), od najnowszych."""
+        events = Event.objects.filter(organizer=request.user)             .select_related('category', 'organizer').prefetch_related('tags').order_by('-date')
+        is_published = request.query_params.get('is_published')
+        if is_published is not None:
+            events = events.filter(is_published=is_published.lower() == 'true')
+        # Pełny serializator - zawiera pole is_published, więc widać, co jest szkicem
+        serializer = EventModelSerializer(events, many=True)
+        return Response(serializer.data, status=status.HTTP_200_OK)
+
+
+class TicketViewSet(viewsets.ModelViewSet):
+    """Lab 7: bilety bieżącego użytkownika (każdy widzi tylko swoje)."""
+    serializer_class = TicketSerializer
+    permission_classes = [IsAuthenticated]
+
+    def get_queryset(self):
+        return Ticket.objects.filter(user=self.request.user).select_related('event', 'user')
+
+    def perform_create(self, serializer):
+        serializer.save(user=self.request.user)

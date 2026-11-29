@@ -1,8 +1,10 @@
 from rest_framework import serializers
+from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 from django.contrib.auth.models import User
+from django.contrib.auth.password_validation import validate_password
 from django.utils import timezone
 
-from .models import Category, Tag, Event
+from .models import Category, Tag, Event, OrganizerProfile, Ticket
 
 
 # --- Lab 4: niskopoziomowy serializator (zostawiony dla serializer_shell_test) ---
@@ -109,7 +111,8 @@ class EventModelSerializer(serializers.ModelSerializer):
             'is_free', 'days_until_event', 'is_published',
             'created_at', 'updated_at'
         ]
-        read_only_fields = ['id', 'created_at', 'updated_at']
+        # Lab 7: organizer ustawiany automatycznie z tokena JWT (perform_create)
+        read_only_fields = ['id', 'organizer', 'created_at', 'updated_at']
 
     def get_is_free(self, obj) -> bool:
         """Zwraca True, jeśli wydarzenie jest bezpłatne."""
@@ -196,3 +199,156 @@ class EventListSerializer(serializers.ModelSerializer):
     def get_tags_count(self, obj) -> int:
         # len() korzysta z prefetch_related('tags'), więc nie generuje dodatkowych zapytań
         return len(obj.tags.all())
+
+
+# --- Lab 7: użytkownicy, profile, bilety i JWT ---
+
+class OrganizerProfileSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = OrganizerProfile
+        fields = ['company_name', 'bio', 'website', 'is_verified']
+        read_only_fields = ['is_verified']
+
+
+class UserRegistrationSerializer(serializers.ModelSerializer):
+    password = serializers.CharField(
+        write_only=True,
+        required=True,
+        validators=[validate_password],
+        style={'input_type': 'password'}
+    )
+    password_confirm = serializers.CharField(
+        write_only=True,
+        required=True,
+        style={'input_type': 'password'}
+    )
+    company_name = serializers.CharField(write_only=True, required=False, allow_blank=True)
+
+    class Meta:
+        model = User
+        fields = [
+            'id', 'username', 'email', 'first_name', 'last_name',
+            'password', 'password_confirm', 'company_name'
+        ]
+
+    def validate_email(self, value):
+        if value and User.objects.filter(email__iexact=value).exists():
+            raise serializers.ValidationError("Użytkownik z tym adresem e-mail już istnieje.")
+        return value
+
+    def validate(self, attrs):
+        if attrs['password'] != attrs['password_confirm']:
+            raise serializers.ValidationError({"password_confirm": "Podane hasła nie są identyczne."})
+        return attrs
+
+    def create(self, validated_data):
+        validated_data.pop('password_confirm')
+        company_name = validated_data.pop('company_name', '')
+
+        # Tworzenie użytkownika z bezpiecznym haszowaniem hasła (PBKDF2)
+        user = User.objects.create_user(
+            username=validated_data['username'],
+            email=validated_data.get('email', ''),
+            password=validated_data['password'],
+            first_name=validated_data.get('first_name', ''),
+            last_name=validated_data.get('last_name', '')
+        )
+        # Automatyczne utworzenie powiązanego profilu 1:1
+        OrganizerProfile.objects.create(user=user, company_name=company_name)
+        return user
+
+
+class TicketSerializer(serializers.ModelSerializer):
+    event_title = serializers.ReadOnlyField(source='event.title')
+    event_date = serializers.ReadOnlyField(source='event.date')
+    event_location = serializers.ReadOnlyField(source='event.location')
+    user_username = serializers.ReadOnlyField(source='user.username')
+
+    class Meta:
+        model = Ticket
+        fields = [
+            'id', 'ticket_code', 'event', 'event_title',
+            'event_date', 'event_location', 'user_username',
+            'status', 'purchased_at'
+        ]
+        read_only_fields = ['id', 'ticket_code', 'status', 'purchased_at', 'user_username']
+
+    def validate_event(self, event):
+        request = self.context.get('request')
+        if request and request.user.is_authenticated:
+            existing = Ticket.objects.filter(event=event, user=request.user)
+            if self.instance is not None:
+                existing = existing.exclude(pk=self.instance.pk)
+            if existing.exists():
+                raise serializers.ValidationError("Posiadasz już bilet na to wydarzenie.")
+        if not event.is_published:
+            raise serializers.ValidationError("Nie można kupić biletu na nieopublikowane wydarzenie.")
+        return event
+
+
+# Lab 7, zadanie 1: profil bieżącego użytkownika (/events/api/me/)
+class CurrentUserSerializer(serializers.ModelSerializer):
+    profile = OrganizerProfileSerializer(required=False)
+
+    class Meta:
+        model = User
+        fields = ['id', 'username', 'email', 'first_name', 'last_name', 'date_joined', 'profile']
+        read_only_fields = ['id', 'username', 'date_joined']
+
+    def update(self, instance, validated_data):
+        profile_data = validated_data.pop('profile', None)
+
+        for attr in ('first_name', 'last_name', 'email'):
+            if attr in validated_data:
+                setattr(instance, attr, validated_data[attr])
+        instance.save()
+
+        if profile_data is not None:
+            profile, _ = OrganizerProfile.objects.get_or_create(user=instance)
+            for attr in ('company_name', 'bio', 'website'):
+                if attr in profile_data:
+                    setattr(profile, attr, profile_data[attr])
+            profile.save()
+        return instance
+
+
+# Lab 7, zadanie 2: zmiana hasła
+class ChangePasswordSerializer(serializers.Serializer):
+    old_password = serializers.CharField(write_only=True, required=True, style={'input_type': 'password'})
+    new_password = serializers.CharField(
+        write_only=True,
+        required=True,
+        validators=[validate_password],
+        style={'input_type': 'password'}
+    )
+
+    def validate_old_password(self, value):
+        user = self.context['request'].user
+        if not user.check_password(value):
+            raise serializers.ValidationError("Dotychczasowe hasło jest nieprawidłowe.")
+        return value
+
+    def validate(self, attrs):
+        if attrs['old_password'] == attrs['new_password']:
+            raise serializers.ValidationError({"new_password": "Nowe hasło musi różnić się od dotychczasowego."})
+        return attrs
+
+
+# Lab 7, zadanie 4: własne pola w tokenie JWT i dane użytkownika w odpowiedzi /api/token/
+class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
+    @classmethod
+    def get_token(cls, user):
+        token = super().get_token(user)
+        token['username'] = user.username
+        token['email'] = user.email
+        token['is_staff'] = user.is_staff
+        return token
+
+    def validate(self, attrs):
+        data = super().validate(attrs)
+        data['user'] = {
+            'id': self.user.id,
+            'username': self.user.username,
+            'email': self.user.email,
+        }
+        return data
