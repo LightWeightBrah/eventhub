@@ -62,7 +62,8 @@ class Command(BaseCommand):
         for name in ['python', 'django', 'ai', 'backend', 'networking', 'design']:
             tags[name], _ = Tag.objects.get_or_create(slug=name, defaults={'name': name})
 
-        now = timezone.now().replace(minute=0, second=0, microsecond=0)
+        # Wydarzenia zawsze o 18:00 czasu lokalnego
+        now = timezone.localtime().replace(hour=18, minute=0, second=0, microsecond=0)
         # (tytuł, slug, kategoria, organizator, opis, miejsce, za ile dni, miejsca, cena, opublikowane, tagi)
         events = [
             ('Django Conference 2026', 'django-conference-2026', 'technologia', 'admin',

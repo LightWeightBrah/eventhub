@@ -108,4 +108,7 @@ class Command(BaseCommand):
         target = Path(__file__).resolve().parents[2] / 'docs' / 'serializer_shell_test.md'
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text("\n".join(lines), encoding='utf-8')
+
+        # Sprzątanie: wydarzenie testowe z kroku deserializacji nie zostaje na liście wydarzeń
+        Event.objects.filter(slug=SLUG).delete()
         self.stdout.write(self.style.SUCCESS(f"Zapisano: {target}"))
