@@ -23,6 +23,8 @@ INSTALLED_APPS = [
 
     # Biblioteki zewnętrzne
     'rest_framework',
+    'django_filters',        # Lab 9: FilterSet
+    'drf_spectacular',       # Lab 9: OpenAPI / Swagger UI
 
     # Aplikacje lokalne projektu
     'events.apps.EventsConfig',
@@ -94,6 +96,15 @@ REST_FRAMEWORK = {
     'DEFAULT_PERMISSION_CLASSES': (
         'rest_framework.permissions.IsAuthenticatedOrReadOnly',
     ),
+    # Lab 9: filtrowanie, wyszukiwanie, sortowanie, paginacja i schemat OpenAPI
+    'DEFAULT_FILTER_BACKENDS': (
+        'django_filters.rest_framework.DjangoFilterBackend',
+        'rest_framework.filters.SearchFilter',
+        'rest_framework.filters.OrderingFilter',
+    ),
+    'DEFAULT_PAGINATION_CLASS': 'events.pagination.StandardResultsSetPagination',
+    'PAGE_SIZE': 10,
+    'DEFAULT_SCHEMA_CLASS': 'drf_spectacular.openapi.AutoSchema',
 }
 
 SIMPLE_JWT = {
@@ -106,4 +117,12 @@ SIMPLE_JWT = {
     'USER_ID_CLAIM': 'user_id',
     # Lab 7, zadanie 4: własne pola w tokenie (username, email, is_staff)
     'TOKEN_OBTAIN_SERIALIZER': 'events.serializers.CustomTokenObtainPairSerializer',
+}
+
+# --- Lab 9: dokumentacja OpenAPI 3.0 (drf-spectacular) ---
+SPECTACULAR_SETTINGS = {
+    'TITLE': 'EventHub REST API',
+    'DESCRIPTION': 'Dokumentacja interfejsu API platformy zarządzania wydarzeniami i biletami EventHub.',
+    'VERSION': '1.0.0',
+    'SERVE_INCLUDE_SCHEMA': False,
 }

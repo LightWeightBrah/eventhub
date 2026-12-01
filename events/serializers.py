@@ -376,3 +376,58 @@ class EventReviewSerializer(serializers.ModelSerializer):
                 # Czytelny błąd 400 zamiast IntegrityError z bazy danych
                 raise serializers.ValidationError({"event": "Wystawiłeś już recenzję temu wydarzeniu."})
         return attrs
+
+
+# --- Lab 9: zmiana terminu i schematy odpowiedzi dla dokumentacji OpenAPI ---
+
+class RescheduleEventSerializer(serializers.Serializer):
+    """Walidacja nowego terminu wydarzenia (akcja /reschedule/)."""
+    new_date = serializers.DateTimeField()
+
+    def validate_new_date(self, value):
+        if value <= timezone.now():
+            raise serializers.ValidationError("Nowy termin wydarzenia musi być datą w przyszłości.")
+        return value
+
+
+class ErrorSerializer(serializers.Serializer):
+    error = serializers.CharField()
+
+
+class BookingResponseSerializer(serializers.Serializer):
+    message = serializers.CharField()
+    ticket = TicketSerializer()
+
+
+class RescheduleResponseSerializer(serializers.Serializer):
+    message = serializers.CharField()
+    old_date = serializers.DateTimeField()
+    new_date = serializers.DateTimeField()
+    affected_participants_count = serializers.IntegerField()
+
+
+class EventStatsSerializer(serializers.Serializer):
+    event_id = serializers.IntegerField()
+    title = serializers.CharField()
+    capacity = serializers.IntegerField()
+    tickets_sold = serializers.IntegerField()
+    checked_in_attendees = serializers.IntegerField()
+    cancelled_tickets = serializers.IntegerField()
+    available_seats = serializers.IntegerField()
+    occupancy_rate_percent = serializers.FloatField()
+    total_revenue_pln = serializers.FloatField()
+    reviews_count = serializers.IntegerField()
+    average_rating = serializers.FloatField(allow_null=True)
+
+
+class MessageSerializer(serializers.Serializer):
+    message = serializers.CharField()
+
+
+class PlatformSummarySerializer(serializers.Serializer):
+    total_published_events = serializers.IntegerField()
+    upcoming_events_count = serializers.IntegerField()
+    free_events_count = serializers.IntegerField()
+    categories_count = serializers.IntegerField()
+    tags_count = serializers.IntegerField()
+    average_ticket_price = serializers.CharField()

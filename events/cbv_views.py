@@ -2,6 +2,7 @@
 from django.contrib.auth.models import User
 from django.db.models import Avg
 from django.utils import timezone
+from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import generics, status
 from rest_framework.permissions import AllowAny, IsAuthenticated, IsAuthenticatedOrReadOnly
 from rest_framework.response import Response
@@ -11,6 +12,8 @@ from .models import Category, Event, Tag
 from .permissions import IsOrganizerOrReadOnly
 from .serializers import (
     ChangePasswordSerializer,
+    MessageSerializer,
+    PlatformSummarySerializer,
     CurrentUserSerializer,
     EventListSerializer,
     EventModelSerializer,
@@ -65,6 +68,7 @@ class EventRetrieveUpdateDestroyGenericView(generics.RetrieveUpdateDestroyAPIVie
 class PlatformSummaryAPIView(APIView):
     """Zbiorcze statystyki platformy EventHub."""
 
+    @extend_schema(summary="Statystyki platformy", responses={200: PlatformSummarySerializer})
     def get(self, request):
         published = Event.objects.filter(is_published=True)
         avg_price = published.aggregate(avg=Avg('price'))['avg'] or 0
@@ -100,6 +104,15 @@ class ChangePasswordView(APIView):
     """Lab 7, zadanie 2: zmiana hasła zalogowanego użytkownika."""
     permission_classes = [IsAuthenticated]
 
+    @extend_schema(
+        summary="Zmiana hasła",
+        request=ChangePasswordSerializer,
+        responses={
+            200: MessageSerializer,
+            400: OpenApiResponse(description="Błędne dotychczasowe hasło lub zbyt słabe nowe hasło."),
+            401: OpenApiResponse(description="Brak tokena JWT."),
+        },
+    )
     def post(self, request):
         serializer = ChangePasswordSerializer(data=request.data, context={'request': request})
         serializer.is_valid(raise_exception=True)

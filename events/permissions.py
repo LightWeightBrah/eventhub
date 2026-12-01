@@ -44,6 +44,17 @@ class IsTicketOwnerOrEventOrganizer(permissions.BasePermission):
         return obj.user == request.user or obj.event.organizer == request.user
 
 
+class IsEventOrganizer(permissions.BasePermission):
+    """
+    Lab 9: dostęp tylko dla organizatora wydarzenia lub administratora - także dla GET.
+    Używane przy raporcie /stats/, którego nie powinien czytać nikt poza organizatorem.
+    """
+    message = "Raport wydarzenia jest dostępny wyłącznie dla jego organizatora."
+
+    def has_object_permission(self, request, view, obj):
+        return obj.organizer == request.user or request.user.is_staff
+
+
 # --- Lab 8, zadanie 1 ---
 class IsReviewAuthorOrReadOnly(permissions.BasePermission):
     """Recenzje może czytać każdy; edytować i usuwać tylko autor lub administrator."""

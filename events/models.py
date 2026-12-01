@@ -1,4 +1,5 @@
 import uuid
+from decimal import Decimal
 
 from django.db import models
 from django.contrib.auth.models import User
@@ -64,8 +65,8 @@ class Event(models.Model):
     price = models.DecimalField(
         max_digits=8,
         decimal_places=2,
-        default=0.00,
-        validators=[MinValueValidator(0.00)],
+        default=Decimal('0.00'),
+        validators=[MinValueValidator(Decimal('0.00'))],
         verbose_name="Cena biletu (PLN)"
     )
     is_published = models.BooleanField(default=True, verbose_name="Opublikowane")
