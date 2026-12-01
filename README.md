@@ -3,7 +3,7 @@
 Platforma wydarzeń i biletów – projekt referencyjny z laboratoriów **Aplikacje WWW** (UWM Olsztyn, semestr 2026Z).
 Django 6.1 + Django REST Framework + SimpleJWT + django-filter + drf-spectacular, SQLite.
 
-Zakres: Lab 1–9:
+Zakres: Lab 1–9.
 
 - **Lab 1–3:** projekt i aplikacja `events`, modele `Category` i `Event`, Django Admin, zapytania ORM, szablony MVT.
 - **Lab 4–5:** ręczny `EventSerializer`, model `Tag` (M2M), serializatory `ModelSerializer` z walidacją, widoki `@api_view`.
@@ -16,6 +16,8 @@ Zakres: Lab 1–9:
 ## Uruchomienie (Windows, PowerShell)
 
 ```powershell
+git clone https://github.com/LightWeightBrah/eventhub.git
+cd eventhub
 python -m venv .venv
 .venv\Scripts\Activate.ps1
 pip install -r requirements.txt
